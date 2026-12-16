@@ -36,7 +36,8 @@ class HubShellState extends State<HubShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
       SessionPersistence.persist();
     }
   }
@@ -66,13 +67,17 @@ class HubShellState extends State<HubShell> with WidgetsBindingObserver {
   void back() => _keys[_currentId]?.currentState?.back();
 
   void _close(OwnApp app) => setState(() {
-        _opened.removeWhere((a) => a.id == app.id);
-        _keys.remove(app.id);
-        if (_currentId == app.id) _currentId = null;
-      });
+    _opened.removeWhere((a) => a.id == app.id);
+    _keys.remove(app.id);
+    if (_currentId == app.id) _currentId = null;
+  });
 
   Future<void> _showSwitcher() async {
-    final action = await showAppSwitcher(context, currentId: _currentId, running: _running);
+    final action = await showAppSwitcher(
+      context,
+      currentId: _currentId,
+      running: _running,
+    );
     switch (action) {
       case SwitchTo(:final app):
         await open(app);
@@ -107,22 +112,24 @@ class HubShellState extends State<HubShell> with WidgetsBindingObserver {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _keys[_currentId]?.currentState?.back();
       },
-      child: Stack(children: [
-        _layer(
-          visible: _currentId == null,
-          child: HomeScreen(runningApps: _running, onOpen: open),
-        ),
-        for (final app in _opened)
+      child: Stack(
+        children: [
           _layer(
-            visible: _currentId == app.id,
-            child: WebAppView(
-              key: _keys[app.id],
-              app: app,
-              onHome: _goHome,
-              onSwitch: _showSwitcher,
-            ),
+            visible: _currentId == null,
+            child: HomeScreen(runningApps: _running, onOpen: open),
           ),
-      ]),
+          for (final app in _opened)
+            _layer(
+              visible: _currentId == app.id,
+              child: WebAppView(
+                key: _keys[app.id],
+                app: app,
+                onHome: _goHome,
+                onSwitch: _showSwitcher,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -145,8 +152,10 @@ class _EnterTransitionState extends State<_EnterTransition>
     duration: const Duration(milliseconds: 280),
     value: 1,
   );
-  late final _offset = Tween(begin: const Offset(0, 0.04), end: Offset.zero)
-      .animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+  late final _offset = Tween(
+    begin: const Offset(0, 0.04),
+    end: Offset.zero,
+  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
 
   @override
   void didUpdateWidget(_EnterTransition old) {

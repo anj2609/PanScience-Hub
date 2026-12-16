@@ -125,8 +125,8 @@ In App Store Connect → your app → **iOS App 1.0 Prepare for Submission**:
 
   > PanScience Hub is the official companion app for employees of PanScience
   > Innovations workspaces. It provides native navigation, an app switcher,
-  > persistent sign-in and phone-optimised layouts for our OwnTasks and OwnHRMS
-  > services, and opens our OwnChat app when installed.
+  > persistent sign-in and phone-optimised layouts for our OwnChat, OwnTasks and
+  > OwnHRMS services.
   > Accounts are created by the organisation's administrator (no public sign-up),
   > so account deletion is handled by the administrator. Google/Microsoft sign-in
   > are the customers' existing work identity providers (Guideline 4.8 exemption
@@ -145,7 +145,7 @@ Click **Add for Review → Submit to App Review**. Review usually takes 24–48 
 
 > **Heads-up on Guideline 4.2 (minimum functionality).** Apple sometimes rejects
 > apps that mostly show websites. The hub has real native features (switcher,
-> persistent sessions, native navigation, OwnChat hand-off), and the notes above
+> persistent sessions, native navigation), and the notes above
 > explain them. If Apple still objects, the usual fix for an employee-only app is
 > **Unlisted App distribution** (request it at
 > developer.apple.com/contact/request/unlisted-app) or **Custom App** via Apple
@@ -160,7 +160,11 @@ Click **Add for Review → Submit to App Review**. Review usually takes 24–48 
 3. iOS: `flutter build ipa`, then use Organizer → Distribute (B2), pick the new build
    in App Store Connect and submit.
 
-## When OwnChat is live in the stores
-Put its store links in `lib/config.dart` (`appStoreLink`, `playStoreLink`). The
-"Get it on the App Store / Google Play" button then appears when OwnChat isn't
-installed. Until then the hub offers the web version only.
+## OwnChat
+OwnChat opens inside the hub (chat.panscience.ai), like OwnTasks and OwnHRMS,
+even when the OwnChat app is installed. To hand off to the installed app
+instead, restore `androidPackage` and `iosUrlScheme` for OwnChat in
+`lib/config.dart`; once OwnChat is in the stores, also set `appStoreLink` and
+`playStoreLink` there so a "Get it on the App Store / Google Play" button shows
+when the app isn't installed. If you do this, update the reviewer notes above
+and section 4 of `privacy-policy.html` to mention the hand-off again.

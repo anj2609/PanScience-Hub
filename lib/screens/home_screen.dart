@@ -239,8 +239,10 @@ class _AppCardState extends State<_AppCard> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                             fontSize: 13.5, color: HubColors.textSecondary, height: 1.3)),
-                    const SizedBox(height: 8),
-                    _Chip(label: app.isNative ? 'App' : 'Web app'),
+                    if (app.isNative) ...[
+                      const SizedBox(height: 8),
+                      const _Chip(label: 'App'),
+                    ],
                   ],
                 ),
               ),

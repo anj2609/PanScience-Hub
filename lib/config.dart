@@ -39,12 +39,14 @@ class AppConfig {
     tagline: 'Team messaging',
     description: 'Channels, DMs and calls with your team.',
     icon: 'assets/icons/ownchat_hd.png',
-    androidPackage: 'com.panscience.ownchat',
-    iosUrlScheme: 'ownchat://',
-    // Set these once OwnChat is published, e.g.
+    // OwnChat opens in the in-app WebView. To hand off to the installed
+    // OwnChat app instead, restore these two lines:
+    // androidPackage: 'com.panscience.ownchat',
+    // iosUrlScheme: 'ownchat://',
+    // and, once OwnChat is published, e.g.
     // appStoreLink: 'https://apps.apple.com/app/id0000000000',
     // playStoreLink: 'https://play.google.com/store/apps/details?id=com.panscience.ownchat',
-    webUrl: 'https://chat.panscience.ai/', // fallback if app missing
+    webUrl: 'https://chat.panscience.ai/',
   );
 
   static const ownTasks = OwnApp(
@@ -53,7 +55,8 @@ class AppConfig {
     tagline: 'Projects & tasks',
     description: 'Plan work, track progress, hit deadlines.',
     icon: 'assets/icons/owntasks.png',
-    webUrl: 'https://tasks.panscience.ai/workspaces/cmumw6hr9001wecwmfyk3hlk9',
+    // Main page: OwnTasks opens a workspace the signed-in user belongs to.
+    webUrl: 'https://tasks.panscience.ai/',
   );
 
   static const ownHrms = OwnApp(

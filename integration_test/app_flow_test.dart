@@ -68,17 +68,13 @@ void main() {
     await t.tap(find.text('Home'));
     await wait(t, 800);
 
-    // OwnChat: native app missing on the simulator → install / web sheet.
+    // OwnChat: opens in the in-app WebView, like the other apps.
     await t.tap(find.text('OwnChat').hitTestable());
-    await wait(t, 1500);
-    await shot(t, '09-ownchat-sheet');
-    if (find.text('Continue on web').evaluate().isNotEmpty) {
-      await t.tap(find.text('Continue on web'));
-      await wait(t, 7000);
-      await shot(t, '10-ownchat-web');
-      await t.tap(find.byTooltip('PanScience Hub').hitTestable());
-      await wait(t, 800);
-    }
-    await shot(t, '11-home-final');
+    await wait(t, 7000);
+    expect(find.text('Continue on web'), findsNothing);
+    await shot(t, '09-ownchat-web');
+    await t.tap(find.byTooltip('PanScience Hub').hitTestable());
+    await wait(t, 800);
+    await shot(t, '10-home-final');
   });
 }

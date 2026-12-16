@@ -284,6 +284,32 @@ const _mobileAdapterJs = r'''
 })();
 ''';
 
+/// Tells the hub (through the `PsHub` channel) when the page is showing an
+/// access error such as "Forbidden" while the user is still signed in, so
+/// back can skip that page instead of landing on it.
+const _forbiddenWatchJs = r'''
+(function () {
+  if (window.__psForbiddenWatch) return; window.__psForbiddenWatch = true;
+  var last = '';
+  function check() {
+    var hit = [...document.querySelectorAll('body *')].some(function (el) {
+      if (el.children.length) return false;
+      if (!/^\s*(forbidden|access denied|403( forbidden)?)\s*$/i.test(el.textContent || '')) return false;
+      var r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    });
+    if (!hit) { last = ''; return; }
+    if (last === location.href || !window.PsHub) return;
+    last = location.href;
+    PsHub.postMessage('forbidden ' + location.href);
+  }
+  var t;
+  new MutationObserver(function () { clearTimeout(t); t = setTimeout(check, 200); })
+    .observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  check();
+})();
+''';
+
 /// Closes the top-most open overlay (dialog, drawer, task panel) if any.
 /// Returns "closed" when something was closed, so back stays in the page.
 const _overlayStillOpenJs = r'''
@@ -395,6 +421,16 @@ class WebAppViewState extends State<WebAppView> {
   String? _landingUrl;
   String? _currentUrl;
 
+  /// Pages visited in this app, oldest first, used to see where back leads.
+  final _history = <String>[];
+
+  /// Pages that showed "Forbidden" (or similar) while signed in.
+  final _forbidden = <String>{};
+
+  /// When back was last pressed, to catch a Forbidden page reached by back
+  /// that [_history] did not predict.
+  DateTime? _backAt;
+
   /// Inner page to reopen with the web app's own router once its start page
   /// has loaded (see [_recover]).
   String? _restorePath;
@@ -413,7 +449,10 @@ class WebAppViewState extends State<WebAppView> {
       ..setNavigationDelegate(NavigationDelegate(
         onPageStarted: (_) => setState(() => _loading = true),
         onPageFinished: (_) => _refreshPage(),
-        onUrlChange: (_) => _refreshPage(),
+        onUrlChange: (change) {
+          _track(change.url);
+          _refreshPage();
+        },
         onWebResourceError: (e) {
           // iOS frees the memory of pages that sat in the background for a
           // while. Load the page again instead of leaving it blank.
@@ -438,6 +477,7 @@ class WebAppViewState extends State<WebAppView> {
           return NavigationDecision.prevent;
         },
       ))
+      ..addJavaScriptChannel('PsHub', onMessageReceived: _onPageMessage)
       ..setOverScrollMode(WebViewOverScrollMode.never)
       ..setVerticalScrollBarEnabled(false)
       ..setHorizontalScrollBarEnabled(false);
@@ -460,6 +500,7 @@ class WebAppViewState extends State<WebAppView> {
     try {
       await _controller.runJavaScript(_nativeFeelJs);
       await _controller.runJavaScript(_mobileAdapterJs);
+      await _controller.runJavaScript(_forbiddenWatchJs);
     } catch (_) {}
     final url = await _controller.currentUrl();
     if (await _isServerErrorPage() && _recover(url)) return;
@@ -481,7 +522,7 @@ class WebAppViewState extends State<WebAppView> {
       _loading = false;
       _currentUrl = url;
       if (_landingUrl == null || _isAuthUrl(_landingUrl!)) _landingUrl = url;
-      _canGoBack = canGoBack && !_atLanding;
+      _canGoBack = canGoBack && !_atLanding && !_backLeadsToForbidden;
       if (info.$1 != null) _chrome = info.$1!;
       _title = info.$2;
     });
@@ -547,10 +588,43 @@ class WebAppViewState extends State<WebAppView> {
   static bool _isAuthUrl(String url) =>
       RegExp(r'/(login|signin|sign-in|auth)\b').hasMatch(url);
 
+  static String _norm(String? u) => (u ?? '').replaceAll(RegExp(r'[/#?]+$'), '');
+
   bool get _atLanding {
-    String norm(String? u) => (u ?? '').replaceAll(RegExp(r'[/#?]+$'), '');
-    final here = norm(_currentUrl);
-    return here == norm(_landingUrl) || here == norm(widget.app.webUrl);
+    final here = _norm(_currentUrl);
+    return here == _norm(_landingUrl) || here == _norm(widget.app.webUrl);
+  }
+
+  /// Records a URL change: a return to the previous page counts as going
+  /// back, anything else as a new page.
+  void _track(String? url) {
+    if (url == null) return;
+    final u = _norm(url);
+    if (_history.isNotEmpty && _history.last == u) return;
+    if (_history.length >= 2 && _history[_history.length - 2] == u) {
+      _history.removeLast();
+      return;
+    }
+    _history.add(u);
+    _backAt = null;
+  }
+
+  bool get _backLeadsToForbidden =>
+      _history.length >= 2 && _forbidden.contains(_history[_history.length - 2]);
+
+  void _onPageMessage(JavaScriptMessage message) {
+    const prefix = 'forbidden ';
+    if (!message.message.startsWith(prefix)) return;
+    _forbidden.add(_norm(message.message.substring(prefix.length)));
+    if (mounted) setState(() => _canGoBack = _canGoBack && !_backLeadsToForbidden);
+    // Back landed on a Forbidden page after all: return to the page the user
+    // was on and leave the app, as if back had been pressed there.
+    final backAt = _backAt;
+    if (backAt != null && DateTime.now().difference(backAt) < const Duration(seconds: 3)) {
+      _backAt = null;
+      _controller.goForward();
+      if (mounted) widget.onHome();
+    }
   }
 
   /// Goes back like a native screen: close an open panel/dialog first, then
@@ -573,7 +647,10 @@ class WebAppViewState extends State<WebAppView> {
       }
     } catch (_) {}
     _currentUrl = await _controller.currentUrl();
-    if (!_atLanding && await _controller.canGoBack()) {
+    // Never step back onto a page that showed "Forbidden": the user is
+    // still signed in, so leave the app instead.
+    if (!_atLanding && !_backLeadsToForbidden && await _controller.canGoBack()) {
+      _backAt = DateTime.now();
       await _controller.goBack();
     } else {
       widget.onHome();
